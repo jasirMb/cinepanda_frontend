@@ -3,6 +3,8 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { loginAdmin } from "@/lib/api/auth";
+import { canVisit, homePath } from '@/lib/access';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from "@/store/auth-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +40,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const login = useAuthStore((s) => s.login);
+  const queryClient = useQueryClient();
 
   const redirectTo = searchParams.get("redirect") || "/dashboard";
 
@@ -46,16 +49,17 @@ function LoginForm() {
     setError(null);
     setSubmitting(true);
     try {
-      const { token, refreshToken } = await loginAdmin({ username: email, password });
-      login(token, refreshToken);
+      const { token, refreshToken, user } = await loginAdmin({ username: email, password });
+      queryClient.clear();
+      login(token, refreshToken, user);
       // Keep the loading state on until navigation actually swaps the page,
       // otherwise the spinner vanishes and the user sees a static login page
       // while the dashboard is still loading.
       setRedirecting(true);
-      router.replace(redirectTo);
+      router.replace(!user.mustChangePassword && canVisit(user, redirectTo) ? redirectTo : homePath(user));
     } catch (err: any) {
       const message =
-        err?.response?.data?.message ??
+        err?.response?.data?.error ?? err?.response?.data?.message ??
         "Invalid credentials. Please try again.";
       setError(message);
       setSubmitting(false);
@@ -76,7 +80,7 @@ function LoginForm() {
               Signing you in…
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400">
-              Loading your dashboard
+              Loading your workspace
             </div>
           </div>
         </div>
@@ -185,7 +189,7 @@ function LoginForm() {
                 htmlFor="username"
                 className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
               >
-                Username
+                Email or username
               </label>
               <Input
                 id="username"
@@ -193,7 +197,7 @@ function LoginForm() {
                 autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your username"
+                placeholder="Enter your email or admin username"
                 className="h-11"
               />
             </div>
@@ -264,6 +268,7 @@ function LoginForm() {
               )}
             </Button>
           </form>
+          <p className="mt-4 text-xs text-slate-500">Forgot your password? Ask your administrator to reset it.</p>
           </div>
 
           <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-500 lg:hidden">

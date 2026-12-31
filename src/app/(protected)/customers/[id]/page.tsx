@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { fetchCustomerOverview } from "@/lib/api/customers";
+import { useAccess } from '@/hooks/useAccess';
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPhone, telHref } from "@/lib/country-codes";
 
@@ -58,6 +59,7 @@ export default function CustomerDetailPage({
   params: { id: string };
 }) {
   const { id } = params;
+  const { can } = useAccess();
   const query = useQuery({
     queryKey: ["customer-overview", id],
     queryFn: () => fetchCustomerOverview(id),
@@ -121,19 +123,19 @@ export default function CustomerDetailPage({
 
       {/* KPI tiles */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Quoted" value={inr(totals.quotedValue)} icon={<FileText className="h-4 w-4" />} />
-        <Kpi label="Project value" value={inr(totals.projectValue)} icon={<FolderKanban className="h-4 w-4" />} />
-        <Kpi label="Income received" value={inr(totals.income)} tone="emerald" icon={<Banknote className="h-4 w-4" />} />
+        {can('quotations') && <Kpi label="Quoted" value={inr(totals.quotedValue)} icon={<FileText className="h-4 w-4" />} />}
+        {can('projects') && <Kpi label="Project value" value={inr(totals.projectValue)} icon={<FolderKanban className="h-4 w-4" />} />}
+        {can('ledger') && <><Kpi label="Income received" value={inr(totals.income)} tone="emerald" icon={<Banknote className="h-4 w-4" />} />
         <Kpi
           label="Net (income − expense)"
           value={inr(totals.net)}
           tone={totals.net >= 0 ? "emerald" : "red"}
           icon={<TrendingUp className="h-4 w-4" />}
-        />
+        /></>}
       </div>
 
       {/* Leads */}
-      <Section title="Leads" icon={<UserPlus className="h-4 w-4" />} count={leads.length}>
+      {can('leads') && <Section title="Leads" icon={<UserPlus className="h-4 w-4" />} count={leads.length}>
         {leads.length === 0 ? (
           <Empty text="No leads linked to this customer." />
         ) : (
@@ -155,10 +157,10 @@ export default function CustomerDetailPage({
             ))}
           </ul>
         )}
-      </Section>
+      </Section>}
 
       {/* Quotations */}
-      <Section title="Quotations" icon={<ReceiptText className="h-4 w-4" />} count={quotations.length}>
+      {can('quotations') && <Section title="Quotations" icon={<ReceiptText className="h-4 w-4" />} count={quotations.length}>
         {quotations.length === 0 ? (
           <Empty text="No quotations yet." />
         ) : (
@@ -186,10 +188,10 @@ export default function CustomerDetailPage({
             ))}
           </ul>
         )}
-      </Section>
+      </Section>}
 
       {/* Projects */}
-      <Section title="Projects" icon={<FolderKanban className="h-4 w-4" />} count={projects.length}>
+      {can('projects') && <Section title="Projects" icon={<FolderKanban className="h-4 w-4" />} count={projects.length}>
         {projects.length === 0 ? (
           <Empty text="No projects yet." />
         ) : (
@@ -216,7 +218,7 @@ export default function CustomerDetailPage({
             ))}
           </ul>
         )}
-      </Section>
+      </Section>}
     </div>
   );
 }

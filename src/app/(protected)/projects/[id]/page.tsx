@@ -30,6 +30,7 @@ import {
 
 import { projectsKeys, useProject } from "@/hooks/useProjects";
 import { useLedger } from "@/hooks/useLedger";
+import { useAccess } from '@/hooks/useAccess';
 import {
   updateProject,
   deleteProject,
@@ -126,6 +127,7 @@ export default function ProjectDetailPage({
   const queryClient = useQueryClient();
 
   const projectQuery = useProject(id);
+  const { can } = useAccess();
   const project = projectQuery.data;
 
   const ledgerQuery = useLedger({ projectId: id });
@@ -357,6 +359,7 @@ export default function ProjectDetailPage({
       )}
 
       {/* Financial banner with progress */}
+      {can('ledger') && <>
       <div
         className={`relative overflow-hidden rounded-lg border border-slate-200 bg-gradient-to-r from-emerald-50 to-white px-5 py-4 shadow-sm dark:border-slate-800 dark:from-emerald-950/30 dark:to-slate-900/60`}
       >
@@ -551,6 +554,7 @@ export default function ProjectDetailPage({
       )}
 
       {/* Project + Customer details */}
+      </>}
       <div className="grid gap-4 lg:grid-cols-2">
         <DetailsCard title="Project Details" icon={CalendarDays}>
           <DetailRow
@@ -626,14 +630,14 @@ export default function ProjectDetailPage({
       </div>
 
       {/* Labour */}
-      <ProjectLabourSection
+      {can('labours') && <ProjectLabourSection
         projectId={id}
         labours={project.labours ?? []}
         groups={project.groups ?? []}
-      />
+      />}
 
       {/* Ledger entries */}
-      <div className="space-y-3">
+      {can('ledger') && <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Wallet className="h-4 w-4 text-slate-400" />
@@ -853,7 +857,7 @@ export default function ProjectDetailPage({
           )}
           </>
         )}
-      </div>
+      </div>}
 
       <ConfirmDialog
         open={showDeleteDialog}

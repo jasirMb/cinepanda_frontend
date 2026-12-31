@@ -22,6 +22,8 @@ import {
   UserPlus,
   Users,
   Wallet,
+  ShieldCheck,
+  KeyRound,
   X,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -29,6 +31,8 @@ import { useAuthStore } from "@/store/auth-store";
 import { getSidebarPreset, useSettingsStore } from "@/store/settings-store";
 import { useShellStore } from "@/store/shell-store";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useAccess } from '@/hooks/useAccess';
+import { AccessModule, homePath } from '@/lib/access';
 
 const navItems: {
   href: string;
@@ -53,6 +57,7 @@ const STORAGE_KEY = "cp-sidebar-collapsed";
 
 export function Sidebar() {
   const pathname = usePathname();
+  const { user, can, isAdmin } = useAccess();
   const logout = useAuthStore((s) => s.logout);
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -148,9 +153,9 @@ export function Sidebar() {
         )}
       >
         <Link
-          href="/dashboard"
+          href={user ? homePath(user) : '/account'}
           onClick={closeMobile}
-          title="Go to dashboard"
+          title="Go to your workspace"
           className={clsx(
             "flex min-w-0 items-center gap-3 rounded-lg transition hover:opacity-90",
             showExpanded && "flex-1"
@@ -195,7 +200,7 @@ export function Sidebar() {
 
       {/* Nav */}
       <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-4">
-        {navItems.map((item) => {
+        {navItems.filter((item) => can(item.href.slice(1) as AccessModule)).map((item) => {
           const active = pathname.startsWith(item.href);
           const Icon = item.icon;
           return (
@@ -221,14 +226,21 @@ export function Sidebar() {
             </Link>
           );
         })}
+        {isAdmin && <Link href="/team" className={clsx('flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium', pathname === '/team' ? 'bg-cine-primary/20 text-white ring-1 ring-cine-primary/40' : 'text-slate-300 hover:bg-white/5 hover:text-white', !showExpanded && 'justify-center px-2')} title="Team & Access">
+          <ShieldCheck className="h-4 w-4 shrink-0" />{showExpanded && <span>Team & Access</span>}
+        </Link>}
       </nav>
 
       {/* Footer actions */}
       <div className="space-y-1 border-t border-white/10 p-2">
+        <Link href="/account" title="Account & Password" className={clsx('flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white', !showExpanded && 'justify-center px-2')}>
+          <KeyRound className="h-4 w-4 shrink-0" />{showExpanded && <span>Account & Password</span>}
+        </Link>
         <button
           type="button"
           title="Settings"
           aria-label="Settings"
+          disabled={user?.mustChangePassword}
           onClick={() => openSettings()}
           className={clsx(
             "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white",
@@ -239,7 +251,7 @@ export function Sidebar() {
           {showExpanded && <span>Settings</span>}
         </button>
 
-        <Link
+        {isAdmin && <Link
           href="/trash"
           title={!showExpanded ? "Trash" : undefined}
           className={clsx(
@@ -257,7 +269,7 @@ export function Sidebar() {
             )}
           />
           {showExpanded && <span>Trash</span>}
-        </Link>
+        </Link>}
 
         <button
           type="button"

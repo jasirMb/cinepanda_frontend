@@ -1,3 +1,4 @@
+import { collectionPath } from './collection-path';
 import api from "@/lib/axios-client";
 
 export const ATTENDANCE_STATUSES = [
@@ -135,7 +136,7 @@ export interface HolidaySettings {
 /* ────────────────────────────────────────────  Staff  ───────────────────── */
 
 export async function fetchStaff(): Promise<Staff[]> {
-  const { data } = await api.get<{ success: boolean; data: Staff[] }>("/staff");
+  const { data } = await api.get<{ success: boolean; data: Staff[] }>(collectionPath("staff"));
   return data.data;
 }
 

@@ -19,10 +19,11 @@ export const profileKeys = {
 
 export function useProfile() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const user = useAuthStore((s) => s.user);
   return useQuery<Profile>({
     queryKey: profileKeys.me(),
     queryFn: fetchProfile,
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && !!user && !user.mustChangePassword,
     staleTime: 5 * 60_000,
   });
 }

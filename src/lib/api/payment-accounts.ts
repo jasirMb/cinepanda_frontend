@@ -1,3 +1,4 @@
+import { collectionPath } from './collection-path';
 import api from "@/lib/axios-client";
 
 export const PAYMENT_ACCOUNT_TYPES = ["BANK", "CASH", "UPI", "CARD", "OTHER"] as const;
@@ -76,7 +77,7 @@ export interface PaymentAccountPayload {
 }
 
 export async function fetchPaymentAccounts(): Promise<PaymentAccountsListResponse> {
-  const { data } = await api.get<PaymentAccountsListResponse>("/payment-accounts");
+  const { data } = await api.get<PaymentAccountsListResponse>(collectionPath("payment-accounts"));
   return data;
 }
 

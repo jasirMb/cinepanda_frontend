@@ -1,3 +1,4 @@
+import { collectionPath } from './collection-path';
 import api from "@/lib/axios-client";
 
 /* ────────────────────────────────────────────
@@ -29,7 +30,7 @@ export interface CustomersListResponse {
    ──────────────────────────────────────────── */
 
 export async function fetchCustomers(): Promise<CustomersListResponse> {
-  const { data } = await api.get<CustomersListResponse>("/customers");
+  const { data } = await api.get<CustomersListResponse>(collectionPath("customers"));
   return data;
 }
 

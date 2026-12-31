@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useAccess } from "@/hooks/useAccess";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -213,6 +214,7 @@ function avatarColor(seed: string) {
 }
 
 export default function LeadsPage() {
+  const { can } = useAccess();
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -657,7 +659,7 @@ export default function LeadsPage() {
 
           {/* Won lead → customer */}
           {lead.status === "CLOSED_WON" &&
-            (() => {
+            can('customers') && (() => {
               const customerId =
                 lead.customerId && typeof lead.customerId === "object"
                   ? lead.customerId._id

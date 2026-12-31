@@ -1,3 +1,4 @@
+import { collectionPath } from './collection-path';
 import api from "@/lib/axios-client";
 
 /* ────────────────────────────────────────────
@@ -144,7 +145,7 @@ export interface MutationResponse {
 export async function fetchProjects(
   params: ProjectsListQuery = {}
 ): Promise<ProjectsListResponse> {
-  const { data } = await api.get<ProjectsListResponse>("/projects", { params });
+  const { data } = await api.get<ProjectsListResponse>(collectionPath("projects"), { params });
   return data;
 }
 

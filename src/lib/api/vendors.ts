@@ -1,3 +1,4 @@
+import { collectionPath } from './collection-path';
 import api from "@/lib/axios-client";
 import type { LabourLite } from "@/lib/api/labours";
 
@@ -44,7 +45,7 @@ export interface VendorPayload {
 }
 
 export async function fetchVendors(): Promise<VendorsListResponse> {
-  const { data } = await api.get<VendorsListResponse>("/vendors");
+  const { data } = await api.get<VendorsListResponse>(collectionPath("vendors"));
   return data;
 }
 

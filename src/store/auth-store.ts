@@ -2,14 +2,18 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { SessionUser } from '@/lib/access';
+import { useSettingsStore } from './settings-store';
 
 interface AuthState {
   token: string | null;
   refreshToken: string | null;
   isAuthenticated: boolean;
   hasHydrated: boolean;
-  login: (token: string, refreshToken: string) => void;
-  setTokens: (token: string, refreshToken: string) => void;
+  user: SessionUser | null;
+  setUser: (user: SessionUser) => void;
+  login: (token: string, refreshToken: string, user?: SessionUser) => void;
+  setTokens: (token: string, refreshToken: string, user?: SessionUser) => void;
   logout: () => void;
 }
 
@@ -25,24 +29,33 @@ export const useAuthStore = create<AuthState>()(
       refreshToken: null,
       isAuthenticated: false,
       hasHydrated: false,
-      login: (token: string, refreshToken: string) =>
+      user: null,
+      setUser: (user: SessionUser) => set({ user }),
+      login: (token: string, refreshToken: string, user?: SessionUser) => {
+        useSettingsStore.getState().setProfile({ name: '', email: '', avatarUrl: '', avatarKey: '' });
         set({
           token,
           refreshToken,
-          isAuthenticated: true
-        }),
-      setTokens: (token: string, refreshToken: string) =>
+          isAuthenticated: true,
+          user: user ?? null,
+        });
+      },
+      setTokens: (token: string, refreshToken: string, user?: SessionUser) =>
         set({
           token,
           refreshToken,
-          isAuthenticated: true
+          isAuthenticated: true,
+          ...(user ? { user } : {}),
         }),
-      logout: () =>
+      logout: () => {
+        useSettingsStore.getState().setProfile({ name: '', email: '', avatarUrl: '', avatarKey: '' });
         set({
           token: null,
           refreshToken: null,
+          user: null,
           isAuthenticated: false
-        })
+        });
+      }
       };
     },
     {

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { useShellStore } from "@/store/shell-store";
 import { useSettingsStore } from "@/store/settings-store";
+import { useAuthStore } from '@/store/auth-store';
 
 function avatarInitials(name: string, email: string): string {
   const source = name.trim() || email.trim();
@@ -15,6 +16,7 @@ function avatarInitials(name: string, email: string): string {
 }
 
 function TopbarAvatar() {
+  const mustChangePassword = useAuthStore((state) => state.user?.mustChangePassword);
   const profile = useSettingsStore((s) => s.profile);
   const openSettings = useShellStore((s) => s.openSettings);
   return (
@@ -23,6 +25,7 @@ function TopbarAvatar() {
       onClick={() => openSettings()}
       title="Settings"
       aria-label="Open settings"
+      disabled={mustChangePassword}
       className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-100 text-xs font-semibold text-slate-600 transition hover:ring-2 hover:ring-cine-primary/40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
     >
       {profile.avatarUrl ? (
@@ -45,6 +48,8 @@ interface PageMeta {
 }
 
 const ROUTE_META: { match: (p: string) => boolean; meta: PageMeta }[] = [
+  { match: (p) => p === '/team', meta: { title: 'Team & Access', subtitle: 'Logins, permissions and password resets' } },
+  { match: (p) => p === '/account', meta: { title: 'Account & Password', subtitle: 'Manage your sign-in password' } },
   {
     match: (p) => p === "/dashboard",
     meta: { title: "Dashboard", subtitle: "Overview of your business" },

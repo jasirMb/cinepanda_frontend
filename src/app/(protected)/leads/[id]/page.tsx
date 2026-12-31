@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useAccess } from "@/hooks/useAccess";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -163,6 +164,7 @@ function labelOf(options: LeadEnumOption[] | undefined, value?: string | null) {
 }
 
 export default function LeadDetailPage() {
+  const { can } = useAccess();
   const params = useParams();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -445,7 +447,7 @@ export default function LeadDetailPage() {
           <Button variant="outline" size="sm" onClick={goBack}>
             <ArrowLeft className="h-4 w-4" /> Back
           </Button>
-          {isWon &&
+          {isWon && can('customers') &&
             (custId ? (
               <Button size="sm" variant="outline" asChild>
                 <Link href={`/customers/${custId}`}>
@@ -1052,7 +1054,7 @@ export default function LeadDetailPage() {
                   Project value: {fmtMoney(lead.projectValue)}
                 </p>
               )}
-              {lead.convertedProjectId ? (
+              {can('projects') && (lead.convertedProjectId ? (
                 <Button size="sm" variant="outline" className="w-full" asChild>
                   <Link href={`/projects/${lead.convertedProjectId}`}>
                     <FolderKanban className="h-4 w-4" /> View project
@@ -1062,7 +1064,7 @@ export default function LeadDetailPage() {
                 <Button size="sm" className="w-full" onClick={() => setProjectOpen(true)}>
                   <FolderKanban className="h-4 w-4" /> Convert to Project
                 </Button>
-              )}
+              ))}
             </div>
           )}
         </div>

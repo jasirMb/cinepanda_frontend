@@ -44,7 +44,7 @@ function refreshAccessToken(): Promise<string | null> {
         const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, {
           refreshToken,
         });
-        useAuthStore.getState().setTokens(data.token, data.refreshToken);
+        useAuthStore.getState().setTokens(data.token, data.refreshToken, data.user);
         return data.token as string;
       } catch {
         return null;
@@ -63,6 +63,11 @@ api.interceptors.response.use(
 
     const status = error?.response?.status;
     const original = error.config;
+    const code = error?.response?.data?.code;
+    if (code === 'PASSWORD_CHANGE_REQUIRED') {
+      window.location.assign('/account');
+      return Promise.reject(error);
+    }
 
     if (
       status === 401 &&
@@ -86,7 +91,7 @@ api.interceptors.response.use(
 
     // A 403 (invalid token) or an un-refreshable 401 means hard logout.
     if (
-      (status === 401 || status === 403) &&
+      (status === 401 || (status === 403 && code === 'TOKEN_INVALID')) &&
       !isAuthEndpoint(original?.url) &&
       useAuthStore.getState().isAuthenticated
     ) {

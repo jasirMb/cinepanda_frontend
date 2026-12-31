@@ -22,6 +22,7 @@ import { useVendor, vendorsKeys } from "@/hooks/useVendors";
 import { addVendorLabour, removeVendorLabour } from "@/lib/api/vendors";
 import { LabourRoster } from "@/components/labour/LabourRoster";
 import { useLedger } from "@/hooks/useLedger";
+import { useAccess } from '@/hooks/useAccess';
 import type { LedgerEntryPopulated } from "@/lib/api/ledger";
 import {
   downloadVendorStatementPdf,
@@ -115,6 +116,7 @@ export default function VendorDetailPage({
   params: { id: string };
 }) {
   const { id } = params;
+  const { can } = useAccess();
   const queryClient = useQueryClient();
   const vendorQuery = useVendor(id);
   const vendor = vendorQuery.data;
@@ -340,18 +342,18 @@ export default function VendorDetailPage({
             )}
           </div>
         </div>
-        <Button
+        {can('ledger') && <Button
           variant="outline"
           size="sm"
           onClick={openDownload}
           className="shrink-0"
         >
           <Download className="h-4 w-4" /> Statement
-        </Button>
+        </Button>}
       </div>
 
       {/* Labours */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/60">
+      {can('labours') && <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/60">
         <div className="mb-3 flex items-center gap-2">
           <Users className="h-4 w-4 text-cine-primary" />
           <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
@@ -370,8 +372,9 @@ export default function VendorDetailPage({
           }
           emptyText="No labours linked to this vendor yet. Search to add some."
         />
-      </div>
+      </div>}
 
+      {can('ledger') && <>
       {/* Filters */}
       <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/60">
         <FilterField label="Period">
@@ -541,9 +544,10 @@ export default function VendorDetailPage({
         )}
       </div>
 
+      </>}
       {/* Download statement dialog */}
       <Dialog
-        open={showDownload}
+        open={showDownload && can('ledger')}
         onClose={() => setShowDownload(false)}
         className="max-w-md"
       >

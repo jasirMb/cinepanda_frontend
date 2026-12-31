@@ -1,3 +1,4 @@
+import { collectionPath } from './collection-path';
 import api from "@/lib/axios-client";
 
 /* ────────────────────────────────────────────
@@ -113,7 +114,7 @@ export interface ProductResponse {
 export async function fetchProducts(
   params: ProductsListQuery = {}
 ): Promise<ProductsListResponse> {
-  const { data } = await api.get<ProductsListResponse>("/products", { params });
+  const { data } = await api.get<ProductsListResponse>(collectionPath("products"), { params });
   return data;
 }
 
