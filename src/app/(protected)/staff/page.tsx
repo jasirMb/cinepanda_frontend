@@ -553,7 +553,7 @@ export default function StaffPage() {
             const prevPending =
               !!prevOv &&
               !prevOv.paid &&
-              (prevOv.earned ?? 0) > 0 &&
+              (prevOv.pendingSalary ?? 0) > 0 &&
               salaryDue(prevYear, prevMonth, s.salaryDay);
             return (
               <div
@@ -634,16 +634,20 @@ export default function StaffPage() {
                             className="inline-flex items-center gap-1 rounded-md bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-200 dark:bg-rose-900/30 dark:text-rose-300 dark:hover:bg-rose-900/50"
                           >
                             <AlertTriangle className="h-3 w-3" />
-                            {MONTHS[prevMonth - 1]} pending · {inr(prevOv!.earned)}
+                            {MONTHS[prevMonth - 1]} pending · {inr(prevOv!.pendingSalary)}
                           </Link>
                         )}
                         {!ov.paid &&
-                          (ov.earned ?? 0) > 0 &&
-                          salaryDue(year, month, s.salaryDay) && (
+                          (ov.pendingSalary ?? 0) > 0 && (
                             <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-                              <AlertTriangle className="h-3 w-3" /> Need to pay salary
+                              <AlertTriangle className="h-3 w-3" /> Pending · {inr(ov.pendingSalary)}
                             </span>
                           )}
+                        {ov.advancePaid > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">
+                            Advance · {inr(ov.advancePaid)}
+                          </span>
+                        )}
                       </div>
                     </>
                   )}
@@ -651,6 +655,12 @@ export default function StaffPage() {
 
                 {/* Footer */}
                 <div className="mt-auto flex items-center justify-end gap-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <Link
+                    href={`/staff/${s._id}#salary`}
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-cine-primary hover:text-cine-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    <Wallet className="h-3 w-3" /> Salary
+                  </Link>
                   <Link
                     href={`/staff/${s._id}`}
                     className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-cine-primary hover:text-cine-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"

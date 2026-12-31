@@ -114,6 +114,7 @@ export interface LedgerEntryPopulated {
     cardLast4?: string;
   } | null;
   vendorId?: { _id: string; name: string } | null;
+  staffId?: { _id: string; name: string; designation?: string; deletedAt?: string | null } | null;
   itemType?: "GOODS" | "SERVICE";
   paymentStatus: PaymentStatus;
   invoiceRef?: string;
@@ -177,6 +178,7 @@ export interface CreateLedgerPayload {
   paymentAccountId?: string;
   vendorId?: string;
   itemType?: "GOODS" | "SERVICE";
+  staffId?: string;
   paymentStatus?: PaymentStatus;
   projectId?: string;
   customerId?: string;
@@ -192,6 +194,11 @@ export interface MutationResponse {
   data?: LedgerEntryPopulated;
   error?: string;
 }
+
+export type UpdateLedgerPayload = Omit<Partial<CreateLedgerPayload>, "paymentAccountId" | "staffId"> & {
+  paymentAccountId?: string | null;
+  staffId?: string | null;
+};
 
 export interface LedgerCategory {
   value: string;
@@ -279,7 +286,7 @@ export async function createLedgerEntry(
 
 export async function updateLedgerEntry(
   id: string,
-  payload: Partial<CreateLedgerPayload>
+  payload: UpdateLedgerPayload
 ): Promise<MutationResponse> {
   const { data } = await api.put<MutationResponse>(`/ledger/${id}`, payload);
   return data;

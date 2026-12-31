@@ -10,6 +10,7 @@ import { useProjects } from "@/hooks/useProjects";
 import { useCustomers } from "@/hooks/useCustomers";
 import { usePaymentAccounts } from "@/hooks/usePaymentAccounts";
 import { useVendors } from "@/hooks/useVendors";
+import { useStaff } from "@/hooks/useStaff";
 import {
   createLedgerEntry,
   type CreateLedgerPayload,
@@ -72,6 +73,8 @@ export default function NewLedgerEntryPage() {
   const customers = customersQuery.data?.data ?? [];
   const accounts = usePaymentAccounts().data?.data ?? [];
   const vendors = useVendors().data?.data ?? [];
+  const staffQuery = useStaff();
+  const staff = staffQuery.data ?? [];
 
   const [form, setForm] = useState({
     entryType: preEntryType as EntryType,
@@ -82,6 +85,7 @@ export default function NewLedgerEntryPage() {
     paymentMethod: "" as PaymentMethod | "",
     paymentAccountId: "",
     vendorId: "",
+    staffId: "",
     itemType: "" as "GOODS" | "SERVICE" | "",
     paymentStatus: "PAID" as PaymentStatus,
     projectId: preProjectId,
@@ -116,7 +120,7 @@ export default function NewLedgerEntryPage() {
   const errDescription = triedSubmit && !form.description.trim();
   const errAmount = triedSubmit && form.amount <= 0;
   const errCategory = triedSubmit && !form.category.trim();
-  const errAccount = triedSubmit && !form.paymentAccountId;
+  const errAccount = triedSubmit && !form.paymentAccountId && form.paymentMethod !== "CASH";
 
   const createMutation = useMutation({
     mutationFn: async ({
@@ -156,6 +160,7 @@ export default function NewLedgerEntryPage() {
     hint: c.place,
   }));
   const vendorOptions = vendors.map((v) => ({ value: v._id, label: v.name }));
+  const staffOptions = staff.map((s) => ({ value: s._id, label: s.name, hint: s.designation }));
 
   // When a project is chosen, the entry's customer is forced to that project's
   // customer (you can't pick a different one). Clear the project to change it.
@@ -174,7 +179,7 @@ export default function NewLedgerEntryPage() {
       toast.error("Amount must be greater than 0");
       return;
     }
-    if (!form.paymentAccountId) {
+    if (!form.paymentAccountId && form.paymentMethod !== "CASH") {
       toast.error("Please choose the account it was paid through");
       return;
     }
@@ -195,6 +200,7 @@ export default function NewLedgerEntryPage() {
     }
     if (form.projectId) payload.projectId = form.projectId;
     if (form.customerId) payload.customerId = form.customerId;
+    if (form.staffId) payload.staffId = form.staffId;
     if (form.invoiceRef) payload.invoiceRef = form.invoiceRef;
     if (form.isRecurring) {
       payload.isRecurring = true;
@@ -218,11 +224,12 @@ export default function NewLedgerEntryPage() {
         } on ${form.description.trim() || form.category}`,
         entryDate: form.entryDate,
         paymentStatus: form.paymentStatus,
-        paymentAccountId: form.paymentAccountId,
       };
+      if (form.paymentAccountId) fee.paymentAccountId = form.paymentAccountId;
       if (form.paymentMethod) fee.paymentMethod = form.paymentMethod;
       if (form.projectId) fee.projectId = form.projectId;
       if (form.customerId) fee.customerId = form.customerId;
+      if (form.staffId) fee.staffId = form.staffId;
     }
 
     createMutation.mutate({ main: payload, fee });
@@ -391,7 +398,7 @@ export default function NewLedgerEntryPage() {
 
         {/* Paid through + goods/service */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Paid through (account) *">
+          <Field label={form.paymentMethod === "CASH" ? "Paid through (account, optional)" : "Paid through (account) *"}>
             <Select
               value={form.paymentAccountId || "NONE"}
               onValueChange={(v) => {
@@ -428,6 +435,11 @@ export default function NewLedgerEntryPage() {
             {errAccount && (
               <p className="mt-1 text-xs text-red-600 dark:text-red-400">
                 Choose the account it was paid through.
+              </p>
+            )}
+            {form.paymentMethod === "CASH" && !form.paymentAccountId && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Without an account, this entry won’t change any account balance.
               </p>
             )}
             {selectedAccount && (
@@ -476,6 +488,23 @@ export default function NewLedgerEntryPage() {
             />
           </Field>
         )}
+
+        <Field label="Staff (optional)">
+          <Combobox
+            options={staffOptions}
+            value={form.staffId}
+            onChange={(v) => setForm((f) => ({ ...f, staffId: v }))}
+            placeholder={staffQuery.isLoading ? "Loading staff…" : "Select staff member"}
+            searchPlaceholder="Search staff…"
+            emptyText={staffQuery.isError ? "Unable to load staff. Please refresh." : "No staff found. Add staff under Staff."}
+            disabled={staffQuery.isLoading || staffQuery.isError}
+            clearable
+            clearLabel="No staff"
+          />
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Link a purchase, payment, or money received involving a staff member.
+          </p>
+        </Field>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Project (optional)">

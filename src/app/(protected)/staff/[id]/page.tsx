@@ -24,7 +24,7 @@ import {
   useStaffMonth,
   useHolidaySettings,
 } from "@/hooks/useStaff";
-import { usePaymentAccounts } from "@/hooks/usePaymentAccounts";
+import { paymentAccountsKeys, usePaymentAccounts } from "@/hooks/usePaymentAccounts";
 import {
   markAttendance,
   paySalary,
@@ -32,7 +32,9 @@ import {
   type AttendanceStatus,
   type AttendanceRecord,
   type HolidaySettings,
+  type SalaryPaymentPayload,
 } from "@/lib/api/staff";
+import { ledgerKeys } from "@/hooks/useLedger";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -189,7 +191,8 @@ export default function StaffDetailPage({
   const settings = settingsQuery.data;
 
   const salaryPayment = monthQuery.data?.salaryPayment ?? null;
-  const paid = !!salaryPayment;
+  const salaryAdvances = monthQuery.data?.salaryAdvances ?? [];
+  const paid = overview?.paid ?? false;
   const accounts = usePaymentAccounts().data?.data ?? [];
 
   // Staff aren't owed salary for months before they joined. Compare the viewed
@@ -208,6 +211,8 @@ export default function StaffDetailPage({
   const [payAccountId, setPayAccountId] = useState("");
   const [payMethod, setPayMethod] = useState("");
   const [payDate, setPayDate] = useState("");
+  const [payKind, setPayKind] = useState<"SALARY" | "ADVANCE" | "PENDING">("SALARY");
+  const [payNote, setPayNote] = useState("");
 
   // "Add overtime for a day" control (for normal working days).
   const [otDay, setOtDay] = useState("");
@@ -261,16 +266,11 @@ export default function StaffDetailPage({
   });
 
   const payMutation = useMutation({
-    mutationFn: (payload: {
-      year: number;
-      month: number;
-      amount: number;
-      paymentAccountId: string;
-      paymentMethod?: string;
-      paidDate?: string;
-    }) => paySalary(id, payload),
+    mutationFn: (payload: SalaryPaymentPayload) => paySalary(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: staffKeys.all });
+      queryClient.invalidateQueries({ queryKey: ledgerKeys.all });
+      queryClient.invalidateQueries({ queryKey: paymentAccountsKeys.all });
       setShowPayForm(false);
       toast.success("Salary recorded");
     },
@@ -278,31 +278,36 @@ export default function StaffDetailPage({
       toast.error(e?.response?.data?.error ?? "Failed to record salary"),
   });
   const unpayMutation = useMutation({
-    mutationFn: () => deleteSalaryPayment(id, year, month),
+    mutationFn: (advanceId?: string) => deleteSalaryPayment(id, year, month, advanceId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: staffKeys.all });
+      queryClient.invalidateQueries({ queryKey: ledgerKeys.all });
+      queryClient.invalidateQueries({ queryKey: paymentAccountsKeys.all });
       toast.success("Salary payment removed");
     },
     onError: () => toast.error("Failed to remove salary payment"),
   });
 
-  function openPay() {
+  function openPay(kind: "SALARY" | "ADVANCE" | "PENDING" = "SALARY") {
     const todayISO = `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}-${pad(
       now.getUTCDate()
     )}`;
-    setPayAmount(String(overview?.earned ?? 0));
-    setPayAccountId("");
-    setPayMethod("");
-    setPayDate(todayISO);
+    const editingPaid = kind === "SALARY" && salaryPayment && salaryPayment.paymentStatus !== "PENDING";
+    setPayKind(kind);
+    setPayAmount(kind === "ADVANCE" ? "" : String(editingPaid ? salaryPayment.amount : overview?.pendingSalary ?? 0));
+    setPayAccountId(editingPaid ? (typeof salaryPayment.paymentAccountId === "object" ? salaryPayment.paymentAccountId?._id ?? "" : salaryPayment.paymentAccountId ?? "") : "");
+    setPayMethod(editingPaid ? salaryPayment.paymentMethod ?? "" : "");
+    setPayDate(editingPaid ? salaryPayment.paidDate.slice(0, 10) : todayISO);
+    setPayNote(kind !== "ADVANCE" ? salaryPayment?.note ?? "" : "");
     setShowPayForm(true);
   }
   function handlePay() {
     const amt = Number(payAmount);
-    if (!(amt > 0)) {
+    if (!Number.isFinite(amt) || !(amt > 0)) {
       toast.error("Enter an amount greater than 0");
       return;
     }
-    if (!payAccountId) {
+    if (payKind !== "PENDING" && !payAccountId && payMethod !== "CASH") {
       toast.error("Select the account you paid from");
       return;
     }
@@ -310,9 +315,12 @@ export default function StaffDetailPage({
       year,
       month,
       amount: amt,
-      paymentAccountId: payAccountId,
-      paymentMethod: payMethod || undefined,
+      entryType: payKind === "ADVANCE" ? "ADVANCE" : "SALARY",
+      paymentStatus: payKind === "PENDING" ? "PENDING" : "PAID",
+      paymentAccountId: payKind !== "PENDING" ? payAccountId || undefined : undefined,
+      paymentMethod: payKind !== "PENDING" ? payMethod || undefined : undefined,
       paidDate: payDate || undefined,
+      note: payNote.trim() || undefined,
     });
   }
 
@@ -506,6 +514,7 @@ export default function StaffDetailPage({
   }
 
   function shiftMonth(delta: number) {
+    setShowPayForm(false);
     let m = month + delta;
     let y = year;
     if (m < 1) {
@@ -665,48 +674,16 @@ export default function StaffDetailPage({
             </p>
           </div>
         </div>
-      ) : paid && salaryPayment ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm dark:border-emerald-900/50 dark:bg-emerald-950/20">
-          <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">
-                Salary paid · {inr(salaryPayment.amount)}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {typeof salaryPayment.paymentAccountId === "object" &&
-                salaryPayment.paymentAccountId
-                  ? `via ${salaryPayment.paymentAccountId.name}`
-                  : "Paid"}
-                {salaryPayment.paymentMethod
-                  ? ` · ${
-                      PAYMENT_METHODS.find(
-                        (m) => m.value === salaryPayment.paymentMethod
-                      )?.label ?? salaryPayment.paymentMethod
-                    }`
-                  : ""}
-                {` · ${fmtDateISO(salaryPayment.paidDate)}`}
-              </p>
-            </div>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => unpayMutation.mutate()}
-            disabled={unpayMutation.isPending}
-          >
-            Undo
-          </Button>
-        </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 shadow-sm dark:border-amber-900/50 dark:bg-amber-950/20">
+        <div id="salary" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/60">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <AlertTriangle className="h-6 w-6 shrink-0 text-amber-500" />
+            {paid ? <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" /> : <AlertTriangle className="h-6 w-6 shrink-0 text-amber-500" />}
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">
-                {salaryDue(year, month, staff.salaryDay)
+                {paid ? `Salary paid — ${MONTHS[month - 1]} ${year}` : salaryDue(year, month, staff.salaryDay)
                   ? `Need to pay salary — ${MONTHS[month - 1]} ${year}`
-                  : `Salary not paid yet — ${MONTHS[month - 1]} ${year}`}
+                  : `Salary pending — ${MONTHS[month - 1]} ${year}`}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {inr(overview?.earned ?? 0)} earned this month · credited{" "}
@@ -714,20 +691,64 @@ export default function StaffDetailPage({
               </p>
             </div>
           </div>
-          {!showPayForm && (
-            <Button size="sm" onClick={openPay}>
-              <Wallet className="h-4 w-4" /> Pay salary
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => openPay("ADVANCE")} disabled={monthQuery.isFetching}>
+              Add advance
             </Button>
-          )}
+            {(!salaryPayment || salaryPayment.paymentStatus === "PENDING") && (
+              <Button size="sm" variant="outline" onClick={() => openPay("PENDING")} disabled={monthQuery.isFetching}>
+                {salaryPayment ? "Edit pending salary" : "Add pending salary"}
+              </Button>
+            )}
+            <Button size="sm" onClick={() => openPay()} disabled={monthQuery.isFetching}>
+              <Wallet className="h-4 w-4" /> {salaryPayment && salaryPayment.paymentStatus !== "PENDING" ? "Edit salary payment" : "Pay salary"}
+            </Button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <div><p className="text-xs text-slate-500">Advance paid</p><p className="font-semibold text-slate-900 dark:text-slate-50">{inr(overview?.advancePaid ?? 0)}</p></div>
+          <div><p className="text-xs text-slate-500">Total paid</p><p className="font-semibold text-emerald-600">{inr(overview?.totalPaid ?? 0)}</p></div>
+          <div><p className="text-xs text-slate-500">Pending salary</p><p className="font-semibold text-amber-600">{inr(overview?.pendingSalary ?? 0)}</p></div>
+          <div><p className="text-xs text-slate-500">Paid above salary due</p><p className="font-semibold text-slate-900 dark:text-slate-50">{inr(overview?.overpaid ?? 0)}</p></div>
+        </div>
+        {[...salaryAdvances.map((entry) => ({ entry, advance: true })), ...(salaryPayment ? [{ entry: salaryPayment, advance: false }] : [])].map(({ entry, advance }) => (
+          <div key={entry._id} className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <div className="text-sm">
+              <p className="font-medium text-slate-900 dark:text-slate-50">
+                {advance ? "Advance paid" : entry.paymentStatus === "PENDING" ? "Pending salary recorded" : "Salary payment"} · {inr(entry.amount)}
+              </p>
+              <p className="text-xs text-slate-500">
+                {fmtDateISO(entry.paidDate)}
+                {entry.paymentStatus !== "PENDING" && entry.paymentMethod ? ` · ${PAYMENT_METHODS.find((m) => m.value === entry.paymentMethod)?.label ?? entry.paymentMethod}` : ""}
+                {typeof entry.paymentAccountId === "object" && entry.paymentAccountId ? ` · ${entry.paymentAccountId.name}` : ""}
+                {entry.note ? ` · ${entry.note}` : ""}
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => unpayMutation.mutate(advance ? entry._id : undefined)} disabled={unpayMutation.isPending}>
+              Undo
+            </Button>
+          </div>
+        ))}
         </div>
       )}
 
       {/* Pay salary form */}
-      {showPayForm && !paid && employedThisMonth && (
+      {showPayForm && employedThisMonth && (
         <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/60">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
-            Pay salary — {MONTHS[month - 1]} {year}
+            Salary entry — {MONTHS[month - 1]} {year}
           </h3>
+          <label className="flex max-w-sm flex-col gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+            Entry type
+            <select value={payKind} onChange={(e) => openPay(e.target.value as typeof payKind)} className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900">
+              <option value="SALARY">{salaryPayment && salaryPayment.paymentStatus !== "PENDING" ? "Edit salary payment" : "Salary payment"}</option>
+              <option value="ADVANCE">Advance salary</option>
+              {(!salaryPayment || salaryPayment.paymentStatus === "PENDING") && <option value="PENDING">Pending salary</option>}
+            </select>
+          </label>
+          <p className="text-xs text-slate-500">
+            {payKind === "ADVANCE" ? "This advance counts toward the selected month’s salary and reduces the balance due." : payKind === "PENDING" ? "Enter the amount still owed after advances. This stays unpaid until you record a salary payment." : salaryPayment && salaryPayment.paymentStatus !== "PENDING" ? "Update the existing salary payment amount and date. Advances remain separate." : "Enter the salary payment after deducting advances. The remaining balance is shown as pending."}
+          </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
               Amount (₹)
@@ -739,9 +760,10 @@ export default function StaffDetailPage({
               />
             </label>
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-              Type
+              Payment method
               <select
                 value={payMethod}
+                disabled={payKind === "PENDING"}
                 onChange={(e) => {
                   const method = e.target.value;
                   setPayMethod(method);
@@ -763,9 +785,10 @@ export default function StaffDetailPage({
               </select>
             </label>
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-              Paid from *
+              {payKind === "PENDING" ? "Paid from (not needed)" : payMethod === "CASH" ? "Paid from (optional)" : "Paid from *"}
               <select
                 value={payAccountId}
+                disabled={payKind === "PENDING"}
                 onChange={(e) => {
                   const a = accounts.find((x: any) => x._id === e.target.value);
                   setPayAccountId(e.target.value);
@@ -774,7 +797,7 @@ export default function StaffDetailPage({
                 className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cine-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50"
               >
                 <option value="">
-                  {payMethod ? "Select account…" : "Pick a type first…"}
+                  {payMethod === "CASH" ? "Not specified" : payMethod ? "Select account…" : "Pick a method first…"}
                 </option>
                 {(accountTypeForMethod(payMethod)
                   ? accounts.filter(
@@ -789,10 +812,15 @@ export default function StaffDetailPage({
               </select>
             </label>
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-              Paid date
+              {payKind === "PENDING" ? "Recorded date" : "Paid date"}
               <DatePicker value={payDate} onChange={setPayDate} placeholder="Pick a date" />
             </label>
           </div>
+          {payKind !== "PENDING" && payMethod === "CASH" && !payAccountId && <p className="text-xs text-slate-500">Without an account, this cash entry won’t change any account balance.</p>}
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+            Note (optional)
+            <Input value={payNote} onChange={(e) => setPayNote(e.target.value)} placeholder="Salary entry details" />
+          </label>
           <div className="flex justify-end gap-2">
             <Button
               variant="outline"
@@ -802,7 +830,7 @@ export default function StaffDetailPage({
               Cancel
             </Button>
             <Button size="sm" onClick={handlePay} disabled={payMutation.isPending}>
-              {payMutation.isPending ? "Saving…" : "Record payment"}
+              {payMutation.isPending ? "Saving…" : payKind === "PENDING" ? "Save pending salary" : payKind === "ADVANCE" ? "Record advance" : "Save salary payment"}
             </Button>
           </div>
         </div>

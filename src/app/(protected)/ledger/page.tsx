@@ -924,9 +924,15 @@ function EntriesTable({
                           </p>
                         ) : null}
                         {(entry.vendorId ||
+                          entry.staffId ||
                           entry.paymentAccountId ||
                           entry.itemType) && (
                           <div className="mt-1 flex flex-wrap gap-1">
+                            {entry.staffId && (
+                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                                Staff: {entry.staffId.name}
+                              </span>
+                            )}
                             {entry.vendorId &&
                               typeof entry.vendorId === "object" && (
                                 <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">

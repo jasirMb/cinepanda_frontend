@@ -83,8 +83,12 @@ export interface StaffOverview {
   standardWorkHours: number;
   /** Effective overtime pay per hour. */
   overtimeRate: number;
-  /** Whether this month's salary has been marked paid. */
+  /** Whether payments and advances cover the month's salary obligation. */
   paid: boolean;
+  totalPaid: number;
+  advancePaid: number;
+  pendingSalary: number;
+  overpaid: number;
 }
 
 export interface SalaryPayment {
@@ -93,6 +97,7 @@ export interface SalaryPayment {
   year: number;
   month: number;
   amount: number;
+  paymentStatus?: 'PAID' | 'PENDING';
   paymentAccountId?: { _id: string; name: string; type?: string } | string | null;
   paymentMethod?: string;
   paidDate: string;
@@ -103,7 +108,9 @@ export interface SalaryPaymentPayload {
   year: number;
   month: number;
   amount: number;
-  paymentAccountId: string;
+  entryType?: 'SALARY' | 'ADVANCE';
+  paymentStatus?: 'PAID' | 'PENDING';
+  paymentAccountId?: string;
   paymentMethod?: string;
   paidDate?: string;
   note?: string;
@@ -155,6 +162,7 @@ export async function fetchStaffMonth(
   attendance: AttendanceRecord[];
   overview: StaffOverview;
   salaryPayment: SalaryPayment | null;
+  salaryAdvances: SalaryPayment[];
 }> {
   const { data } = await api.get<{
     success: boolean;
@@ -162,6 +170,7 @@ export async function fetchStaffMonth(
       attendance: AttendanceRecord[];
       overview: StaffOverview;
       salaryPayment: SalaryPayment | null;
+      salaryAdvances: SalaryPayment[];
     };
   }>(`/staff/${id}/month`, { params: { year, month } });
   return data.data;
@@ -181,9 +190,10 @@ export async function paySalary(
 export async function deleteSalaryPayment(
   id: string,
   year: number,
-  month: number
+  month: number,
+  advanceId?: string
 ): Promise<void> {
-  await api.delete(`/staff/${id}/salary`, { params: { year, month } });
+  await api.delete(`/staff/${id}/salary`, { params: { year, month, advanceId } });
 }
 
 export async function markAttendance(
