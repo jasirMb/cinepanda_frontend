@@ -35,7 +35,7 @@ export function canVisit(user: SessionUser, path: string): boolean {
   if (!path.startsWith('/') || path.startsWith('//')) return false;
   const section = path.split(/[/?#]/)[1];
   if (section === 'account') return true;
-  if (section === 'team' || section === 'trash' || section === 'users') return user.role === 'ADMIN';
+  if (section === 'team' || section === 'trash' || section === 'users' || section === 'backups') return user.role === 'ADMIN';
   if (section === 'groups') return hasAccess(user, 'labours');
   return ACCESS_SECTIONS.some((module) => module.id === section && hasAccess(user, module.id));
 }

@@ -24,6 +24,7 @@ import {
   Wallet,
   ShieldCheck,
   KeyRound,
+  DatabaseBackup,
   X,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -228,6 +229,9 @@ export function Sidebar() {
         })}
         {isAdmin && <Link href="/team" className={clsx('flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium', pathname === '/team' ? 'bg-cine-primary/20 text-white ring-1 ring-cine-primary/40' : 'text-slate-300 hover:bg-white/5 hover:text-white', !showExpanded && 'justify-center px-2')} title="Team & Access">
           <ShieldCheck className="h-4 w-4 shrink-0" />{showExpanded && <span>Team & Access</span>}
+        </Link>}
+        {isAdmin && <Link href="/backups" className={clsx('flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium', pathname === '/backups' ? 'bg-cine-primary/20 text-white ring-1 ring-cine-primary/40' : 'text-slate-300 hover:bg-white/5 hover:text-white', !showExpanded && 'justify-center px-2')} title="Backups">
+          <DatabaseBackup className="h-4 w-4 shrink-0" />{showExpanded && <span>Backups</span>}
         </Link>}
       </nav>
 

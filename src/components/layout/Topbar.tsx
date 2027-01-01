@@ -48,6 +48,7 @@ interface PageMeta {
 }
 
 const ROUTE_META: { match: (p: string) => boolean; meta: PageMeta }[] = [
+  { match: (p) => p === '/backups', meta: { title: 'Backups', subtitle: 'Schedules, cloud copies and recovery' } },
   { match: (p) => p === '/team', meta: { title: 'Team & Access', subtitle: 'Logins, permissions and password resets' } },
   { match: (p) => p === '/account', meta: { title: 'Account & Password', subtitle: 'Manage your sign-in password' } },
   {
